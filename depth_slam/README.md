@@ -18,7 +18,7 @@ scores everything against KITTI poses and stereo depth (trajectory error checked
 | `depth_check.py`, `run.py --input depth` | ablations: depth *inside* pySLAM, as a veto or as a virtual right image |
 | `figures.py` | trajectories and map scale |
 | `lock.json` | what was fixed before which sequences were scored |
-| `results/*.csv` | all scores; the runs themselves (3 GB) are not in git |
+| `results/*.csv` | all scores; the runs themselves (0.8 GB) are not in git |
 | `batch.sh` | several runs in parallel |
 
 The only change to pySLAM is an optional check in `pyslam/slam/local_mapping.py` (off by default), needed for the first ablation.
