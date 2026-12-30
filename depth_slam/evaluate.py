@@ -1,9 +1,10 @@
 """Score finished runs:  PYTHONPATH=. python depth_slam/evaluate.py --runs "0[67]_mono_*" [--csv file]
 
-Window and limit come from lock.json, chosen on sequences 05, 06, 07.
+Window (version 1) and limit come from lock.json.
 
 ate, rte       m and %; one Sim(3) alignment for the whole run. rte: pieces of 100..800 m, as in KITTI
-..._DA3        after the scale drift was removed with predicted depth (depthglue.slam); _causal: past keyframes only
+..._DA3        after the scale drift was removed with predicted depth (depthglue.slam); _causal: past keyframes only;
+               _median: version 1, the scale is a running median instead of fuse_scale
 ..._shuf, _flat  the same with depth of another frame / with one depth per image: controls
 rot            rotation error in degrees after 100 frames
 ate_true_len   ate if every step had its true length: the part of the error that is not scale
@@ -16,7 +17,7 @@ import argparse, csv, json
 from multiprocessing import Pool
 from pathlib import Path
 import cv2, numpy as np
-from depthglue import local_scale, point_error, rescale, smooth_scale      # pip install -e ../geomatch/depthglue
+from depthglue import fuse_scale, local_scale, point_error, rescale, smooth_scale, turn      # pip install -e ../geomatch/depthglue
 
 KITTI = Path("datasets/kitti_odometry/dataset")
 DEPTH = Path("depth_slam/depth/depth-anything_DA3METRIC-LARGE")
@@ -112,13 +113,15 @@ def score(path, pool=None, window=LOCK["window"], limit=LOCK["limit"]):
         frames, k = local_scale(p[:, 0], p[:, 3], z)
         if len(k) < 5:
             continue
-        T2 = T.copy(); T2[:, :3, 3] = rescale(ids, T[:, :3, 3], frames, smooth_scale(k, window))
+        turns = turn(ids, T[:, :3, :3], frames)
+        T2 = T.copy(); T2[:, :3, 3] = rescale(ids, T[:, :3, 3], frames, fuse_scale(k, turns))
         row[f"ate_{name}"], s2 = ate(T2[:, :3, 3], G[:, :3, 3])
         row[f"rte_{name}"] = rte(T2, G, s2)
         if source == "DA3":
             row["metric_scale"] = s2
-            T2[:, :3, 3] = rescale(ids, T[:, :3, 3], frames, smooth_scale(k, window, causal=True))
+            T2[:, :3, 3] = rescale(ids, T[:, :3, 3], frames, fuse_scale(k, turns, causal=True))
             row["ate_causal"] = ate(T2[:, :3, 3], G[:, :3, 3])[0]
+            row["ate_median"] = ate(rescale(ids, T[:, :3, 3], frames, smooth_scale(k, window)), G[:, :3, 3])[0]
             blocks = [np.median(k[frames // 100 == b]) for b in np.unique(frames // 100)]
             row["drift"] = max(blocks) / min(blocks)
         row["_" + name] = point_error(p[:, 0], p[:, 3], z, frames, k)
@@ -151,8 +154,9 @@ if __name__ == "__main__":
     ap.add_argument("--no-map", action="store_true", help="skip the slow stereo check of the map points")
     a = ap.parse_args()
     with Pool(8) as pool:
-        rows = [score(p, None if a.no_map else pool) for p in sorted(Path(a.folder).glob(f"{a.runs}.npz"))]
-    keys = ["tracked", "ate", "ate_scaled", "ate_causal", "ate_shuffled", "ate_flat", "ate_true_len", "rot", "rte", "rte_scaled", "metric_scale", "drift",
+        paths = sorted(Path(a.folder).glob(f"{a.runs}.npz"))
+        rows = pool.map(score, paths, chunksize=1) if a.no_map else [score(p, pool) for p in paths]
+    keys = ["tracked", "ate", "ate_scaled", "ate_causal", "ate_median", "ate_shuffled", "ate_flat", "ate_true_len", "rot", "rte", "rte_scaled", "metric_scale", "drift",
             "bad20", "bad20_kept", "good20_lost", "auc20_scaled", "auc20_shuffled", "auc20_flat", "bad50", "bad50_kept",
             "auc50_scaled", "auc50_shuffled", "auc50_flat", "limit_5_percent", "checked", "s_per_frame"]
     show = [k for k in keys if any(k in r for r in rows)]

@@ -1,10 +1,15 @@
 {
   "window": 15,
   "limit": 0.31,
-  "chosen_on": ["05_mono_0", "06_mono_0", "07_mono_0"],
+  "chosen_on": [
+    "05_mono_0",
+    "06_mono_0",
+    "07_mono_0"
+  ],
   "rule": "limit = median of limit_5_percent (0.31, 0.46, 0.26): costs about 5 % of the correct points on the training sequences; window: result does not depend on it between 1 and 60",
   "test": "09 and 10, starts 0, 5, 10, scored once after this file was committed",
   "additional_test": "01, 02, 03, 04, never used before; declared before their first run. 01, 03, 04: starts 0, 5, 10; 02 (4661 frames): start 0. Every run is reported, also failed ones",
   "comparison_on_test": "run.py --input depth (virtual baseline 0.54 m, better than 0.15 m on 06 and 07) and --input stereo (real right image) on 09 and 10, starts 0, 5, 10, and start 0 on 01-04",
-  "second_baseline": "--num-features 4000 (name mono4k) on all sequences, start 0: with 2000 features pySLAM loses tracking on 00, 02, 08 and 09. Chosen because it passes the spots on 00 and 08 where 2000 fail. Window and limit unchanged. Declared before any of these runs was scored"
+  "second_baseline": "--num-features 4000 (name mono4k) on all sequences, start 0: with 2000 features pySLAM loses tracking on 00, 02, 08 and 09. Chosen because it passes the spots on 00 and 08 where 2000 fail. Window and limit unchanged. Declared before any of these runs was scored",
+  "version_2": "fuse_scale instead of the running median. Designed AFTER version 1 was scored on 01-04, 09 and 10 with 2000 features, because the median made 03 and 04 worse, which have almost no drift. The four constants were measured on 00 and 05-08, not tuned; the design was checked on segments of these sequences only. The runs with 4000 features on 01-04, 09, 10 were not scored before this file was committed. Limit for map points unchanged"
 }
