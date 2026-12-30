@@ -5,7 +5,7 @@ scores everything against KITTI poses and stereo depth. The method is `depthglue
 (branch `grfust/depthglue`); pySLAM itself is used unchanged.
 
     pip install -e ../geomatch/depthglue
-    python ../geomatch/depthglue/experiments/05_predict_depth.py 06 depth_slam/depth    # 1 min, 2 GB per 1100 frames
+    (cd ../geomatch; PYTHONPATH=. python depthglue/experiments/05_predict_depth.py 06 ../pyslam-depth/depth_slam/depth)   # 1 min, 2 GB per 1100 frames
     PYTHON=python sh depth_slam/build_fast_ba.sh                                        # optional, 3x faster mapping
     PYTHONPATH=. python depth_slam/run.py 06 --name mono                                # 10 min, about 2 GB memory
     PYTHONPATH=. python depth_slam/evaluate.py --runs "06_mono_*"

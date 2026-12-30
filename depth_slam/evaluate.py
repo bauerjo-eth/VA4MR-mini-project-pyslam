@@ -5,6 +5,8 @@ Window and limit come from lock.json, chosen on sequences 05, 06, 07.
 ate, rte       m and %; one Sim(3) alignment for the whole run. rte: pieces of 100..800 m, as in KITTI
 ..._DA3        after the scale drift was removed with predicted depth (depthglue.slam); _causal: past keyframes only
 ..._shuf, _flat  the same with depth of another frame / with one depth per image: controls
+rot            rotation error in degrees after 100 frames
+ate_true_len   ate if every step had its true length: the part of the error that is not scale
 metric_scale   true size / size after the correction; 1 = metres
 drift          largest / smallest map scale over blocks of 100 frames
 bad20, bad50   % of map observations whose depth is more than 20 / 50 % off the stereo depth (scale of the keyframe removed)
@@ -48,6 +50,12 @@ def rte(T, G, scale):
                 E = np.linalg.inv(np.linalg.inv(G[a]) @ G[b]) @ np.linalg.inv(T[a]) @ T[b]
                 errors.append(np.linalg.norm(E[:3, 3]) / length)
     return 100 * np.mean(errors) if errors else np.nan
+
+
+def rotation_error(T, G, n=100):
+    """Mean rotation error in degrees between poses n frames apart."""
+    E = np.einsum("nji,njk->nik", G[:-n, :3, :3], G[n:, :3, :3]), np.einsum("nji,njk->nik", T[:-n, :3, :3], T[n:, :3, :3])
+    return np.degrees(np.arccos(np.clip((np.einsum("nij,nij->n", *E) - 1) / 2, -1, 1))).mean() if len(T) > n else np.nan
 
 
 def stereo_depth(job):
@@ -94,6 +102,10 @@ def score(path, pool=None, window=LOCK["window"], limit=LOCK["limit"]):
     G[:, :3] = np.loadtxt(KITTI / f"poses/{seq}.txt").reshape(-1, 3, 4)[ids]
     row["ate"], s = ate(T[:, :3, 3], G[:, :3, 3])
     row["rte"] = rte(T, G, s)
+    row["rot"] = rotation_error(T, G)
+    step, true = np.diff(T[:, :3, 3], axis=0), np.linalg.norm(np.diff(G[:, :3, 3], axis=0), axis=1)
+    step *= (true / np.maximum(np.linalg.norm(step, axis=1), 1e-9))[:, None]
+    row["ate_true_len"] = ate(np.vstack([T[:1, :3, 3], T[0, :3, 3] + np.cumsum(step, axis=0)]), G[:, :3, 3])[0]
     p = d["map_points"]
     for source, name in (("DA3", "scaled"), ("shuffled", "shuffled"), ("flat", "flat")):
         z = predicted(seq, p[:, 0], p[:, 1:3], source)
@@ -140,7 +152,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     with Pool(8) as pool:
         rows = [score(p, None if a.no_map else pool) for p in sorted(Path(a.folder).glob(f"{a.runs}.npz"))]
-    keys = ["tracked", "ate", "ate_scaled", "ate_causal", "ate_shuffled", "ate_flat", "rte", "rte_scaled", "metric_scale", "drift",
+    keys = ["tracked", "ate", "ate_scaled", "ate_causal", "ate_shuffled", "ate_flat", "ate_true_len", "rot", "rte", "rte_scaled", "metric_scale", "drift",
             "bad20", "bad20_kept", "good20_lost", "auc20_scaled", "auc20_shuffled", "auc20_flat", "bad50", "bad50_kept",
             "auc50_scaled", "auc50_shuffled", "auc50_flat", "limit_5_percent", "checked", "s_per_frame"]
     show = [k for k in keys if any(k in r for r in rows)]
