@@ -1,0 +1,7 @@
+!results/
+depth/
+logs/
+results/*
+!results/*.csv
+*.so
+__pycache__/

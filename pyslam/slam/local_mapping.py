@@ -138,6 +138,7 @@ class LocalMapping:
         self.time_local_mapping = None
 
         self.far_points_threshold = None  # read and set by Slam
+        self.new_point_check = None  # optional (kf1, kf2, points3d, idxs1, idxs2) -> bool mask, see depth_slam/
         self.use_fov_centers_based_kf_generation = False  # read and set by Slam
         self.max_fov_centers_distance = -1  # read and set by Slam
 
@@ -631,6 +632,10 @@ class LocalMapping:
                 pts3d, mask_pts3d = triangulate_normalized_points(
                     self.kf_cur.pose(), kf.pose(), self.kf_cur.kpsn[idxs_cur], kf.kpsn[idxs]
                 )
+                if self.new_point_check is not None:
+                    mask_pts3d = mask_pts3d & self.new_point_check(
+                        self.kf_cur, kf, pts3d, idxs_cur, idxs
+                    )
 
                 new_pts_count, _, list_added_points = self.map.add_points(
                     pts3d,
