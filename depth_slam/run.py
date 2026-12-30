@@ -25,6 +25,7 @@ ap.add_argument("--max-frames", type=int, default=0)
 ap.add_argument("--slow-ba", action="store_true", help="pySLAM's own bundle adjustment even if fast_ba is built")
 ap.add_argument("--kf-gap", type=int, default=1, help="min. frames between keyframes")
 ap.add_argument("--features", default="ORB2")
+ap.add_argument("--num-features", type=int, default=2000)
 ap.add_argument("--kitti", default="datasets/kitti_odometry/dataset")
 ap.add_argument("--depth", default="depth_slam/depth")
 ap.add_argument("--out", default="depth_slam/results")
@@ -75,7 +76,7 @@ def main():
     images = list(enumerate(images))[a.start:]
     images = images[:a.max_frames or None]
     tracker = FeatureTrackerConfigs.get_config_from_name(a.features)
-    tracker["num_features"] = 2000
+    tracker["num_features"] = a.num_features
     if a.features == "ORB2":
         tracker["deterministic"] = True
     sensor = {"mono": SensorType.MONOCULAR, "stereo": SensorType.STEREO}.get(a.input, SensorType.RGBD)
