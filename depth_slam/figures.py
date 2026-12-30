@@ -16,7 +16,7 @@ ap.add_argument("runs", nargs="+")
 ap.add_argument("--out", required=True)
 a = ap.parse_args()
 
-fig, axes = plt.subplots(2, len(a.runs), figsize=(6.3, 4.1), height_ratios=[2.2, 1], squeeze=False)
+fig, axes = plt.subplots(2, len(a.runs), figsize=(6.3, 3.5), height_ratios=[2.2, 1], squeeze=False)
 for (top, low), name in zip(axes.T, a.runs):
     seq = name[:2]
     d = np.load(f"depth_slam/results/{name}.npz")
