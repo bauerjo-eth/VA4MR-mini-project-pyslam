@@ -1,7 +1,7 @@
 # Predicted depth for monocular pySLAM
 
 Runs pySLAM on KITTI without a viewer, removes scale drift and wrong map points afterwards with Depth Anything 3, and
-scores everything against KITTI poses and stereo depth. The method is `depthglue/slam.py` in the geomatch repository
+scores everything against KITTI poses and stereo depth (trajectory error checked against `evo`). The method is `depthglue/slam.py` in the geomatch repository
 (branch `grfust/depthglue`); pySLAM itself is used unchanged.
 
     pip install -e ../geomatch/depthglue
@@ -16,6 +16,9 @@ scores everything against KITTI poses and stereo depth. The method is `depthglue
 | `evaluate.py` | all scores and controls |
 | `fast_ba.cpp`, `fast_ba.py` | pySLAM's local bundle adjustment with the graph built in C++; `test_fast_ba.py` checks that both give the same numbers |
 | `depth_check.py`, `run.py --input depth` | ablations: depth *inside* pySLAM, as a veto or as a virtual right image |
+| `figures.py` | trajectories and map scale |
+| `lock.json` | what was fixed before which sequences were scored |
+| `results/*.csv` | all scores; the runs themselves (3 GB) are not in git |
 | `batch.sh` | several runs in parallel |
 
 The only change to pySLAM is an optional check in `pyslam/slam/local_mapping.py` (off by default), needed for the first ablation.
