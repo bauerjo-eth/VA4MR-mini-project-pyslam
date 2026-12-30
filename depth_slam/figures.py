@@ -20,7 +20,7 @@ fig, axes = plt.subplots(2, len(a.runs), figsize=(6.3, 4.1), height_ratios=[2.2,
 for (top, low), name in zip(axes.T, a.runs):
     seq = name[:2]
     d = np.load(f"depth_slam/results/{name}.npz")
-    ids, x, p = d["ids"].astype(int), d["poses"][:, :3, 3], d["map_points"]
+    ids, x, p = d["ids"].astype(int) + int(name.rsplit("_")[-1]), d["poses"][:, :3, 3], d["map_points"]
     g = np.loadtxt(KITTI / f"poses/{seq}.txt").reshape(-1, 3, 4)[ids, :, 3]
     frames, k = local_scale(p[:, 0], p[:, 3], predicted(seq, p[:, 0], p[:, 1:3]))
     k = smooth_scale(k)

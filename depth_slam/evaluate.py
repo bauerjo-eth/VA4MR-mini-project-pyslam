@@ -97,7 +97,7 @@ def score(path, pool=None, window=LOCK["window"], limit=LOCK["limit"]):
     row = dict(seq=seq, check=check, start=int(start), tracked=100 * len(d["ids"]) / int(d["frames"]), s_per_frame=d["times"].mean())
     if len(d["ids"]) < 50:
         return row
-    ids, T = d["ids"].astype(int), d["poses"]
+    ids, T = d["ids"].astype(int) + int(start), d["poses"]              # pySLAM counts from the first frame of the run
     G = np.tile(np.eye(4), (len(ids), 1, 1))
     G[:, :3] = np.loadtxt(KITTI / f"poses/{seq}.txt").reshape(-1, 3, 4)[ids]
     row["ate"], s = ate(T[:, :3, 3], G[:, :3, 3])
@@ -161,4 +161,5 @@ if __name__ == "__main__":
         print(f"{r['seq'] + ' ' + r['check'] + ' ' + str(r['start']):24}" + "".join(f"{r.get(k, np.nan):14.2f}" for k in show))
     if a.csv:
         with open(a.csv, "w", newline="") as f:
-            w = csv.DictWriter(f, ["seq", "check", "start"] + keys, extrasaction="ignore"); w.writeheader(); w.writerows(rows)
+            w = csv.DictWriter(f, ["seq", "check", "start"] + keys, extrasaction="ignore"); w.writeheader()
+            w.writerows({k: round(float(v), 4) if isinstance(v, float) else v for k, v in r.items()} for r in rows)

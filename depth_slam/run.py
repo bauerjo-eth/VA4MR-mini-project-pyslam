@@ -3,7 +3,7 @@
     PYSLAM_USE_CPP=false PYTHONPATH=. python depth_slam/run.py 06 --check da3 --start 0
 
 Mapping runs in the tracking thread, so a result does not depend on how busy the computer is.
-Writes <out>/<seq>_<check>_<start>.npz: poses (camera to world), frame ids, the final map points,
+Writes <out>/<seq>_<name>_<start>.npz: poses (camera to world), ids (frames since --start), the final map points,
 one row per new point that was tested, frame times, number of frames without a pose."""
 import argparse, os, resource, sys, time
 from pathlib import Path
@@ -80,6 +80,7 @@ def main():
         tracker["deterministic"] = True
     sensor = {"mono": SensorType.MONOCULAR, "stereo": SensorType.STEREO}.get(a.input, SensorType.RGBD)
     conf = settings(a.seq)
+    conf["Camera.height"], conf["Camera.width"] = cv2.imread(str(images[0][1]), 0).shape      # KITTI03.yaml is one pixel off
     if sensor == SensorType.RGBD:
         conf["Camera.bf"] = a.baseline * conf["Camera.fx"]
         conf["ThDepth"] = conf["ThDepth"] * 0.54 / a.baseline          # points up to 21.5 m may come from depth alone
