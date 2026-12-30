@@ -3,5 +3,6 @@
   "limit": 0.31,
   "chosen_on": ["05_mono_0", "06_mono_0", "07_mono_0"],
   "rule": "limit = median of limit_5_percent (0.31, 0.46, 0.26): costs about 5 % of the correct points on the training sequences; window: result does not depend on it between 1 and 60",
-  "test": "09 and 10, starts 0, 5, 10, scored once after this file was committed"
+  "test": "09 and 10, starts 0, 5, 10, scored once after this file was committed",
+  "additional_test": "01, 02, 03, 04, never used before; declared before their first run. 01, 03, 04: starts 0, 5, 10; 02 (4661 frames): start 0. Every run is reported, also failed ones"
 }
