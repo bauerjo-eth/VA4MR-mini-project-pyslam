@@ -1,0 +1,7 @@
+{
+  "window": 15,
+  "limit": 0.31,
+  "chosen_on": ["05_mono_0", "06_mono_0", "07_mono_0"],
+  "rule": "limit = median of limit_5_percent (0.31, 0.46, 0.26): costs about 5 % of the correct points on the training sequences; window: result does not depend on it between 1 and 60",
+  "test": "09 and 10, starts 0, 5, 10, scored once after this file was committed"
+}

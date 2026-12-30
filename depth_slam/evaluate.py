@@ -1,4 +1,6 @@
-"""Score finished runs:  PYTHONPATH=. python depth_slam/evaluate.py --runs "0[67]_mono_*" [--csv file] [--limit 0.4]
+"""Score finished runs:  PYTHONPATH=. python depth_slam/evaluate.py --runs "0[67]_mono_*" [--csv file]
+
+Window and limit come from lock.json, chosen on sequences 05, 06, 07.
 
 ate, rte       m and %; one Sim(3) alignment for the whole run. rte: pieces of 100..800 m, as in KITTI
 ..._DA3        after the scale drift was removed with predicted depth (depthglue.slam); _causal: past keyframes only
@@ -6,10 +8,9 @@ ate, rte       m and %; one Sim(3) alignment for the whole run. rte: pieces of 1
 metric_scale   true size / size after the correction; 1 = metres
 drift          largest / smallest map scale over blocks of 100 frames
 bad20, bad50   % of map observations whose depth is more than 20 / 50 % off the stereo depth (scale of the keyframe removed)
-..._kept       the same among the observations that pass --limit; good20_lost: price of it
+..._kept       the same among the observations below the limit; good20_lost: price of it
 auc            how well |log(map depth / predicted depth)| finds them; 0.5 = guessing"""
-import argparse, csv
-from collections import defaultdict
+import argparse, csv, json
 from multiprocessing import Pool
 from pathlib import Path
 import cv2, numpy as np
@@ -17,6 +18,7 @@ from depthglue import local_scale, point_error, rescale, smooth_scale      # pip
 
 KITTI = Path("datasets/kitti_odometry/dataset")
 DEPTH = Path("depth_slam/depth/depth-anything_DA3METRIC-LARGE")
+LOCK = json.loads(Path(__file__).with_name("lock.json").read_text())
 
 
 def align(x, y):
@@ -81,7 +83,7 @@ def predicted(seq, frame, uv, source="DA3"):
     return out * float(line[1]) * 504 / d.shape[1] / 300                  # DA3-METRIC output to metres (its README)
 
 
-def score(path, pool=None, window=15, limit=None):
+def score(path, pool=None, window=LOCK["window"], limit=LOCK["limit"]):
     seq, check, start = path.stem.rsplit("_", 2)
     d = np.load(path)
     row = dict(seq=seq, check=check, start=int(start), tracked=100 * len(d["ids"]) / int(d["frames"]), s_per_frame=d["times"].mean())
@@ -93,7 +95,6 @@ def score(path, pool=None, window=15, limit=None):
     row["ate"], s = ate(T[:, :3, 3], G[:, :3, 3])
     row["rte"] = rte(T, G, s)
     p = d["map_points"]
-    p = p[np.isin(p[:, 0], np.unique(p[:, 0]))]
     for source, name in (("DA3", "scaled"), ("shuffled", "shuffled"), ("flat", "flat")):
         z = predicted(seq, p[:, 0], p[:, 1:3], source)
         frames, k = local_scale(p[:, 0], p[:, 3], z)
@@ -124,9 +125,8 @@ def score(path, pool=None, window=15, limit=None):
             for name in ("scaled", "shuffled", "flat"):
                 q = row["_" + name][ok]; order = np.argsort(q); b = bad[order]
                 row[f"auc{share}_{name}"] = (b * np.cumsum(~b)).sum() / (b.sum() * (~b).sum())
-            if limit:                                                       # keep points below the locked limit
-                keep = row["_scaled"][ok] < limit
-                row[f"bad{share}_kept"], row[f"good{share}_lost"] = 100 * bad[keep].mean(), 100 * (~keep)[~bad].mean()
+            keep = row["_scaled"][ok] < limit
+            row[f"bad{share}_kept"], row[f"good{share}_lost"] = 100 * bad[keep].mean(), 100 * (~keep)[~bad].mean()
         row["limit_5_percent"] = np.quantile(row["_scaled"][ok][e[ok] <= np.log(1.2)], 0.95)
     return row
 
@@ -136,11 +136,10 @@ if __name__ == "__main__":
     ap.add_argument("folder", nargs="?", default="depth_slam/results")
     ap.add_argument("--csv")
     ap.add_argument("--runs", default="*", help="e.g. '0[67]_mono_*'")
-    ap.add_argument("--limit", type=float, help="point_error above which a map point is dropped")
     ap.add_argument("--no-map", action="store_true", help="skip the slow stereo check of the map points")
     a = ap.parse_args()
     with Pool(8) as pool:
-        rows = [score(p, None if a.no_map else pool, limit=a.limit) for p in sorted(Path(a.folder).glob(f"{a.runs}.npz"))]
+        rows = [score(p, None if a.no_map else pool) for p in sorted(Path(a.folder).glob(f"{a.runs}.npz"))]
     keys = ["tracked", "ate", "ate_scaled", "ate_causal", "ate_shuffled", "ate_flat", "rte", "rte_scaled", "metric_scale", "drift",
             "bad20", "bad20_kept", "good20_lost", "auc20_scaled", "auc20_shuffled", "auc20_flat", "bad50", "bad50_kept",
             "auc50_scaled", "auc50_shuffled", "auc50_flat", "limit_5_percent", "checked", "s_per_frame"]
